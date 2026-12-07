@@ -16,7 +16,8 @@ public sealed class MainWindow : Window
     const string RuleEdit = "Jeder Punkt kann frei gesetzt und gelöscht werden.";
     const string RulePlay = "Nur setzen, nie löschen. Ein Punkt ist erlaubt, wenn er eine Reihe aus 5 aufeinanderfolgenden " +
                             "Gitterpunkten vervollständigt, von denen genau 4 gesetzt sind – waagrecht, senkrecht oder " +
-                            "diagonal. Die Reihe wird mit einer Linie verbunden.";
+                            "diagonal. Die Reihe wird mit einer Linie verbunden. Linien dürfen sich nicht überlappen – " +
+                            "nur ein gemeinsamer Endpunkt ist erlaubt.";
 
     static readonly double[] Weights = [1, 1.8, 2.6];
     static IBrush B(string hex) => new SolidColorBrush(Color.Parse(hex));
@@ -31,7 +32,7 @@ public sealed class MainWindow : Window
     ToggleButton _mEdit = null!, _mPlay = null!, _mCell = null!, _mNode = null!;
     Slider _zoom = null!;
     ComboBox _lw = null!;
-    CheckBox _origin = null!, _noOverlap = null!, _showMoves = null!;
+    CheckBox _origin = null!, _showMoves = null!;
     Button _undo = null!, _redo = null!, _clear = null!, _cross = null!;
     readonly List<Button> _swatches = [];
     TextBlock _sub = null!, _rule = null!, _pos = null!, _count = null!, _lcount = null!, _mcount = null!,
@@ -100,9 +101,8 @@ public sealed class MainWindow : Window
         _mEdit = Toggle("Bearbeiten"); _mEdit.MinWidth = 120;
         _mPlay = Toggle("Spiel"); _mPlay.MinWidth = 120;
         _rule = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 560, Foreground = Muted, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 4, 22, 4) };
-        _noOverlap = new CheckBox { Content = "Linien dürfen sich nicht überlappen" };
         _showMoves = new CheckBox { Content = "Mögliche Züge zeigen" };
-        _playOpts = Row(_noOverlap, _showMoves);
+        _playOpts = Row(_showMoves);
         var modes = new Border
         {
             Background = SoftBg, BorderBrush = Edge, BorderThickness = new Thickness(0, 1, 0, 1),
@@ -175,12 +175,10 @@ public sealed class MainWindow : Window
         {
             AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 110,
             FontFamily = new FontFamily("Menlo, Consolas, monospace"), FontSize = 13,
-            Watermark = "JSON oder CSV einfügen, z. B.\nx,y\n3,5\n4,5",
+            Watermark = "Exportiertes JSON hier einfügen",
         };
         var cpJson = Btn("JSON kopieren");
-        var cpCsv = Btn("CSV kopieren");
         var svJson = Btn("JSON speichern …");
-        var svCsv = Btn("CSV speichern …");
         var svPng = Btn("Bild (PNG) speichern …");
         var open = Btn("Datei öffnen …");
         var doImp = Btn("Eingefügtes übernehmen");
@@ -194,7 +192,7 @@ public sealed class MainWindow : Window
             Children =
             {
                 H2("Markierte Punkte"), _list,
-                H2("Exportieren"), Wrap(Row(cpJson, cpCsv)), Wrap(Row(svJson, svCsv)), Wrap(Row(svPng)),
+                H2("Exportieren"), Wrap(Row(cpJson, svJson)), Wrap(Row(svPng)),
                 H2("Importieren"), Wrap(Row(open)), _imp, Wrap(Row(doImp)),
                 _msg, _helpEdit, _helpPlay,
                 Small("Alles wird automatisch gespeichert (~/Library/Application Support/Rasterpunkte)."),
@@ -207,9 +205,7 @@ public sealed class MainWindow : Window
         };
 
         cpJson.Click += async (_, _) => await CopyText(Exchange.ToJson(_b, _s), "JSON");
-        cpCsv.Click += async (_, _) => await CopyText(Exchange.ToCsv(_b, _s), "CSV");
         svJson.Click += async (_, _) => await SaveText("rasterpunkte.json", "json", "JSON", Exchange.ToJson(_b, _s));
-        svCsv.Click += async (_, _) => await SaveText("rasterpunkte.csv", "csv", "CSV", Exchange.ToCsv(_b, _s));
         svPng.Click += async (_, _) => await SavePng();
         open.Click += async (_, _) => await OpenFile();
         doImp.Click += (_, _) => Import(_imp.Text ?? "");
@@ -242,7 +238,6 @@ public sealed class MainWindow : Window
         _zoom.PropertyChanged += (_, e) => { if (!_sync && e.Property == RangeBase.ValueProperty) SetZoom(_zoom.Value); };
         _lw.SelectionChanged += (_, _) => { if (!_sync && _lw.SelectedIndex >= 0) { _s.LineWeight = Weights[_lw.SelectedIndex]; Refresh(); } };
         _origin.Click += (_, _) => { _s.OriginBottomLeft = _origin.IsChecked == true; Refresh(); };
-        _noOverlap.Click += (_, _) => { _b.NoOverlap = _noOverlap.IsChecked == true; _canvas.CancelChoice(); Refresh(); };
         _showMoves.Click += (_, _) => { _s.ShowMoves = _showMoves.IsChecked == true; Refresh(); };
 
         _undo.Click += (_, _) => { if (!_s.Play && _b.Undo()) Refresh(); };
@@ -271,7 +266,6 @@ public sealed class MainWindow : Window
         _cols.Value = _b.Cols;
         _rows.Value = _b.Rows;
         _origin.IsChecked = _s.OriginBottomLeft;
-        _noOverlap.IsChecked = _b.NoOverlap;
         _showMoves.IsChecked = _s.ShowMoves;
         int w = Array.IndexOf(Weights, _s.LineWeight);
         _lw.SelectedIndex = w < 0 ? 0 : w;
@@ -461,7 +455,7 @@ public sealed class MainWindow : Window
             {
                 Title = "Punkte öffnen",
                 AllowMultiple = false,
-                FileTypeFilter = [new FilePickerFileType("JSON oder CSV") { Patterns = ["*.json", "*.csv", "*.txt"] }],
+                FileTypeFilter = [new FilePickerFileType("JSON") { Patterns = ["*.json"] }],
             });
             if (files.Count == 0) return;
             await using var stream = await files[0].OpenReadAsync();
@@ -473,9 +467,10 @@ public sealed class MainWindow : Window
 
     void Import(string text)
     {
-        if (string.IsNullOrWhiteSpace(text)) { Msg("Bitte zuerst JSON oder CSV einfügen."); return; }
+        if (string.IsNullOrWhiteSpace(text)) { Msg("Bitte zuerst JSON einfügen."); return; }
         var parsed = Exchange.Parse(text);
-        if (parsed.Points.Count == 0) { Msg("Keine Punkte erkannt. Format: x,y pro Zeile."); return; }
+        if (parsed is null) { Msg("Kein gültiges JSON. Bitte ein exportiertes JSON einfügen oder öffnen."); return; }
+        if (parsed.Points.Count == 0) { Msg("Keine Punkte im JSON gefunden."); return; }
         _b.PushUndo();
         int n = Exchange.Apply(parsed, _b, _s, _s.Color);
         _canvas.CancelChoice();

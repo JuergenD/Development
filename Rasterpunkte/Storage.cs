@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 
@@ -11,7 +10,6 @@ public static class Storage
     {
         public int Cols { get; set; } = 30;
         public int Rows { get; set; } = 20;
-        public bool NoOverlap { get; set; }
         public bool Play { get; set; }
         public bool NodeMode { get; set; }
         public double CellSize { get; set; } = 26;
@@ -36,7 +34,7 @@ public static class Storage
             if (!File.Exists(FilePath)) return false;
             var d = JsonSerializer.Deserialize<SaveData>(File.ReadAllText(FilePath));
             if (d is null) return false;
-            b.Cols = d.Cols; b.Rows = d.Rows; b.NoOverlap = d.NoOverlap;
+            b.Cols = d.Cols; b.Rows = d.Rows;
             s.Play = d.Play; s.NodeMode = d.NodeMode; s.CellSize = Math.Clamp(d.CellSize, 8, 64);
             s.Color = d.Color; s.OriginBottomLeft = d.OriginBottomLeft; s.LineWeight = d.LineWeight; s.ShowMoves = d.ShowMoves;
             var pts = new Dictionary<Cell, int>();
@@ -56,7 +54,7 @@ public static class Storage
             Directory.CreateDirectory(Dir);
             var d = new SaveData
             {
-                Cols = b.Cols, Rows = b.Rows, NoOverlap = b.NoOverlap,
+                Cols = b.Cols, Rows = b.Rows,
                 Play = s.Play, NodeMode = s.NodeMode, CellSize = s.CellSize, Color = s.Color,
                 OriginBottomLeft = s.OriginBottomLeft, LineWeight = s.LineWeight, ShowMoves = s.ShowMoves,
                 Points = b.Points.Select(kv => new[] { kv.Key.C, kv.Key.R, kv.Value }).ToList(),
@@ -68,7 +66,7 @@ public static class Storage
     }
 }
 
-/// <summary>Export als JSON/CSV und Import aus JSON/CSV (Koordinaten 1-basiert, wie angezeigt).</summary>
+/// <summary>Export und Import als JSON (Koordinaten 1-basiert, wie angezeigt).</summary>
 public static class Exchange
 {
     static readonly JsonSerializerOptions Pretty = new()
@@ -103,14 +101,12 @@ public static class Exchange
         return JsonSerializer.Serialize(data, Pretty);
     }
 
-    public static string ToCsv(Board b, Settings s) =>
-        "x,y,farbe\n" + string.Join("\n", SortedPoints(b, s).Select(p => $"{p.X},{p.Y},{Palette.Name(p.Ci)}"));
-
     public sealed record Parsed(int? Cols, int? Rows,
         List<(int X, int Y, string? Color)> Points,
         List<(int X1, int Y1, int X2, int Y2, string? Color)> Lines);
 
-    public static Parsed Parse(string text)
+    /// <summary>Liest exportiertes JSON. Gibt null zurück, wenn der Text kein gültiges JSON ist.</summary>
+    public static Parsed? Parse(string text)
     {
         var pts = new List<(int, int, string?)>();
         var lines = new List<(int, int, int, int, string?)>();
@@ -138,17 +134,7 @@ public static class Exchange
                     if (TryXY(p, out var x, out var y)) pts.Add((x, y, Str(p, "farbe")));
             return new Parsed(cols, rows, pts, lines);
         }
-        catch (JsonException) { /* kein JSON – als CSV versuchen */ }
-
-        foreach (var raw in text.Split('\n'))
-        {
-            var parts = raw.Split([',', ';', '\t', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (parts.Length >= 2
-                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
-                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y))
-                pts.Add(((int)Math.Round(x), (int)Math.Round(y), parts.Length > 2 ? parts[2] : null));
-        }
-        return new Parsed(null, null, pts, lines);
+        catch (JsonException) { return null; }
     }
 
     static string? Str(JsonElement e, string name) =>

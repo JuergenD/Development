@@ -5,8 +5,8 @@ Native macOS-App zum Markieren von Punkten in einem Gitterraster – mit zwei Mo
 - **Bearbeiten** – jeder Punkt kann frei gesetzt und gelöscht werden (Klicken, Ziehen malt eine Spur).
 - **Spiel** – nur setzen, nie löschen. Ein Punkt ist erlaubt, wenn er eine Reihe aus 5 aufeinanderfolgenden
   Gitterpunkten (waagrecht, senkrecht oder 45° diagonal) vervollständigt, von denen genau 4 schon gesetzt sind.
-  Die fünf Punkte werden mit einer Linie verbunden. Optional: Linien dürfen sich nicht überlappen
-  (nur ein gemeinsamer Endpunkt erlaubt – Regel von *Morpion Solitaire / Join Five*).
+  Die fünf Punkte werden mit einer Linie verbunden. Linien dürfen sich nicht überlappen – nur ein
+  gemeinsamer Endpunkt ist erlaubt (Regel von *Morpion Solitaire / Join Five*). Diese Regel ist fest eingestellt.
 
 ## Voraussetzung
 
@@ -41,8 +41,8 @@ Die App ist eigenständig (enthält .NET) und ad-hoc signiert. Beim ersten Start
 | Tasten 1–5 | Farbe wählen | Farbe wählen |
 | Pinch / ⌘ + Scrollen | Zoom | Zoom |
 
-Export: JSON/CSV in die Zwischenablage oder als Datei, Raster als PNG (Retina-Auflösung).
-Import: JSON (eigenes Exportformat, inkl. Linien) oder CSV (`x,y[,farbe]` pro Zeile).
+Export: JSON in die Zwischenablage oder als Datei, Raster als PNG (Retina-Auflösung).
+Import: JSON im eigenen Exportformat (Punkte und Linien) – einfügen oder als Datei öffnen.
 Der Zustand wird automatisch in `~/Library/Application Support/Rasterpunkte/state.json` gespeichert.
 
 ## Aufbau
@@ -53,4 +53,4 @@ Der Zustand wird automatisch in `~/Library/Application Support/Rasterpunkte/stat
 | `GridCanvas.cs` | Zeichnen des Rasters, Maus-/Trackpad-Eingabe |
 | `MainWindow.cs` | Fenster, Werkzeugleiste, Seitenleiste, Export/Import |
 | `Settings.cs` | Einstellungen und Farbpalette |
-| `Storage.cs` | Automatisches Speichern, JSON/CSV-Export und -Import |
+| `Storage.cs` | Automatisches Speichern, JSON-Export und -Import |

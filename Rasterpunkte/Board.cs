@@ -29,15 +29,14 @@ public sealed class Board
     public const int MaxSize = 300;
 
     int _cols = 30, _rows = 20;
-    bool _noOverlap;
     Dictionary<Cell, List<GridLine>>? _moves;
     readonly List<Snapshot> _undo = [], _redo = [];
 
     public int Cols { get => _cols; set { _cols = Math.Clamp(value, 1, MaxSize); Invalidate(); } }
     public int Rows { get => _rows; set { _rows = Math.Clamp(value, 1, MaxSize); Invalidate(); } }
 
-    /// <summary>Wenn true, dürfen sich zwei Linien derselben Richtung höchstens in einem Endpunkt berühren.</summary>
-    public bool NoOverlap { get => _noOverlap; set { _noOverlap = value; Invalidate(); } }
+    /// <summary>Feste Regel: Zwei Linien derselben Richtung dürfen sich höchstens in einem Endpunkt berühren.</summary>
+    public const bool NoOverlap = true;
 
     public Dictionary<Cell, int> Points { get; private set; } = [];
     public List<GridLine> Lines { get; private set; } = [];
@@ -162,7 +161,7 @@ public sealed class Board
                     var q = new Cell(sc + i * dc, sr + i * dr);
                     if (!InRange(q) || (i != k && !Points.ContainsKey(q))) ok = false;
                 }
-                if (ok && _noOverlap)
+                if (ok && NoOverlap)
                     for (int i = 0; i < 4 && ok; i++)
                         if (segments.Contains((sc + i * dc, sr + i * dr, d))) ok = false;
                 if (ok) result.Add(new GridLine(sc, sr, d, 0));
